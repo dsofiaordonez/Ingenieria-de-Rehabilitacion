@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score de equilibrio · Plataformas de fuerza</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#667085;--line:#e3e7ee;--acc:#2f6fed;--good:#2e9e5b;--mid:#e0a21b;--bad:#d1453b}
+@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ecf3;--mut:#93a0b4;--line:#2a3342;--acc:#6b9bff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px 20px 8px;max-width:1100px;margin:auto}
+h1{margin:0;font-size:22px} h2{font-size:17px;margin:0 0 10px} h3{font-size:14px;margin:14px 0 6px}
+.sub{color:var(--mut);margin:4px 0 0}
+main{max-width:1100px;margin:auto;padding:12px 20px 60px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#drop b{font-size:16px}
+button,.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mut)}
+.chip.ok{color:var(--good)} .chip.err{color:var(--bad)}
+progress{width:100%;height:8px;accent-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+tr.pt{cursor:pointer} tr.pt:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.scroll{overflow-x:auto}
+.badge{display:inline-block;box-sizing:border-box;width:98px;text-align:center;white-space:nowrap;border-radius:99px;color:#fff;padding:3px 0;font-size:12px;font-weight:600}
+.score{font-weight:700;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%}
+.dom{display:grid;grid-template-columns:170px 1fr 44px;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.big{font-size:54px;font-weight:800;line-height:1}
+.flag{background:color-mix(in srgb,var(--mid) 14%,transparent);border-left:3px solid var(--mid);padding:6px 10px;border-radius:4px;margin:6px 0;font-size:14px}
+.note{color:var(--mut);font-size:13px}
+select,input[type=number]{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+details{margin-top:8px} summary{cursor:pointer;color:var(--acc)}
+.hide{display:none}
+.radarbox{max-width:600px;margin:0 auto}
+.radarbox svg{display:block;width:100%;height:auto}
+.lgd{cursor:pointer;display:inline-flex;align-items:center;gap:6px;user-select:none}
+.lgd i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.lgd.off{opacity:.4;text-decoration:line-through}
+.explain{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+.explain h4{margin:14px 0 4px;font-size:14px}
+.explain p,.explain li{font-size:14px;line-height:1.5;margin:4px 0}
+.explain ul{padding-left:20px;margin:6px 0}
+.chartbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+.chartbox h4{margin:0 0 4px;font-size:14px}
+.chartbox svg{display:block;width:100%;height:auto}
+.cap{color:var(--mut);font-size:12.5px;margin:4px 0 0}
+.lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Score de equilibrio · plataformas de fuerza</h1>
+  <p class="sub">Sube el ZIP (o los CSV) exportados de ForceDecks y, opcionalmente, el Word de Tinetti. Cada archivo se procesa en el servidor con Python.</p>
+</header>
+<main>
+  <section class="card">
+    <div id="drop"><b>Arrastra aquí el ZIP / CSV / Word</b><br><span class="note">o haz clic para elegir · acepta .zip, .csv (pruebas y athletes) y .docx (Tinetti)</span></div>
+    <input id="file" type="file" multiple accept=".zip,.csv,.docx" class="hide">
+    <div class="row" style="margin-top:12px">
+      <label class="note">Separación entre centros de plataformas (mm)
+        <input id="sep" type="number" value="400" min="200" max="800" style="width:80px"></label>
+      <button id="run" disabled>Analizar</button>
+      <button id="clear" class="ghost">Limpiar</button>
+    </div>
+    <div id="chips" class="chips"></div>
+    <progress id="prog" class="hide" value="0" max="1"></progress>
+    <div id="log" class="note"></div>
+  </section>
+
+  <section id="cohort" class="card hide">
+    <div class="row" style="justify-content:space-between"><h2>Resultados por paciente</h2><button id="csv" class="ghost">Exportar CSV</button></div>
+    <div class="scroll"><table id="tbl"></table></div>
+    <p class="note">Haz clic en un paciente para ver el detalle. «Tinetti comparable» = ítems que también se evalúan con plataforma (sentado, levantarse, intentos, bipedestación inmediata y mantenida, ojos cerrados y sentarse; máx. 12). La vuelta de 360° y el empuje se ven aparte. ✱ = ítem sin resaltar en el Word.</p>
+  </section>
+
+  <section id="extra" class="card hide">
+    <h2>Giro de 360° y empuje <span class="note" style="font-weight:400">· análisis aparte, no entran al score</span></h2>
+    <div class="scroll"><table id="xtbl"></table></div>
+    <p class="note"><b>Giro:</b> medido con plataformas (duración y número de pasos); su score 0–100 usa las mismas anclas provisionales y se compara con los ítems «vuelta de 360°» de Tinetti (continuidad de pasos y estabilidad, máx. 2).<br>
+    <b>Empuje:</b> se realizó <u>sin plataformas</u>, por eso se registra a mano. Se precarga con la opción resaltada del Word y puedes cambiarla o completarla aquí: 0 = empieza a caerse · 1 = se tambalea, se agarra, pero se mantiene · 2 = estable.</p>
+  </section>
+
+  <section id="radarAll" class="card hide">
+    <h2>Sentarse–pararse: comparación entre todos los pacientes</h2>
+    <div class="radarbox" id="radarAllChart"></div>
+    <div class="chips" id="radarAllLegend" style="justify-content:center"></div>
+    <div class="explain" id="radarAllTxt"></div>
+  </section>
+
+  <section id="corr" class="card hide">
+    <h2>Concordancia con Tinetti</h2>
+    <div id="corrTxt" class="note"></div>
+  </section>
+
+  <section id="detail" class="card hide"></section>
+
+  <section class="card">
+    <details><summary>¿Cómo se calcula el score?</summary>
+      <div id="method" class="note" style="margin-top:8px"></div>
+    </details>
+  </section>
+</main>
+
+<script src="/vendor/jszip.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const state={files:[],athletes:{},tinetti:null,patients:{},ref:null};
+
+// ---------- utilidades
+const fixName=s=>s.replace(/#U([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+const norm=s=>fixName(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').trim().split(/\s+/).filter(Boolean);
+const title=s=>fixName(s).toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=(v,d=1)=>v==null?'–':(typeof v==='number'?(+v.toFixed(d)).toString():v);
+const color=s=>s==null?'var(--mut)':s>=80?'var(--good)':s>=60?'var(--mid)':'var(--bad)';
+async function gz(buf){
+  if(!('CompressionStream' in window)) return buf;
+  const s=new Blob([buf]).stream().pipeThrough(new CompressionStream('gzip'));
+  return await new Response(s).arrayBuffer();
+}
+function parseCSVLine(l){const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o}
+
+// ---------- carga de archivos
+const drop=$('#drop'),input=$('#file');
+drop.onclick=()=>input.click();
+input.onchange=e=>addFiles([...e.target.files]);
+['dragover','dragenter'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
+$('#clear').onclick=()=>{state.files=[];state.athletes={};state.tinetti=null;state.patients={};render();$('#cohort').classList.add('hide');$('#cmp').classList.add('hide');$('#detail').classList.add('hide')};
+
+async function addFiles(list){
+  for(const f of list){
+    const n=f.name.toLowerCase();
+    if(n.endsWith('.zip')){
+      if(!window.JSZip){alert('No se pudo cargar JSZip; sube los CSV directamente.');continue}
+      const z=await JSZip.loadAsync(f);
+      for(const [path,e] of Object.entries(z.files)){
+        if(e.dir||!/\.(csv|docx)$/i.test(path)||path.includes('__MACOSX'))continue;
+        const buf=await e.async('arraybuffer'); state.files.push({name:path.split('/').pop(),buf});
+      }
+    }else if(/\.(csv|docx)$/.test(n)) state.files.push({name:f.name,buf:await f.arrayBuffer()});
+  }
+  // separa athletes.csv y docx
+  const ath=state.files.find(f=>/^athletes.*\.csv$/i.test(f.name));
+  if(ath) parseAthletes(ath);
+  render();
+}
+function parseAthletes(f){
+  const lines=new TextDecoder().decode(f.buf).replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
+  const h=parseCSVLine(lines[0]);const ix=k=>h.indexOf(k);
+  state.athletes={};
+  for(const l of lines.slice(1)){const c=parseCSVLine(l);const id=c[ix('vald-id')];
+    state.athletes[id]={name:[c[ix('given-name')],c[ix('middle-name')],c[ix('family-name')]].filter(Boolean).join(' '),weight:parseFloat(c[ix('weight')])||null}}
+}
+const isTest=f=>/\.csv$/i.test(f.name)&&!/^athletes/i.test(f.name);
+function render(){
+  const tests=state.files.filter(isTest),docx=state.files.filter(f=>/\.docx$/i.test(f.name)),ath=Object.keys(state.athletes).length;
+  $('#chips').innerHTML=`<span class="chip ok">${tests.length} CSV de pruebas</span><span class="chip">un pie y salto se ignoran</span>`+(docx.length?`<span class="chip ok">Word Tinetti</span>`:'<span class="chip">sin Word Tinetti (opcional)</span>')+(ath?`<span class="chip ok">${ath} atletas (nombres y peso)</span>`:'<span class="chip">sin athletes.csv (opcional)</span>');
+  $('#run').disabled=!tests.length;
+}
+
+// ---------- análisis
+async function post(url,buf,headers){
+  const body=await gz(buf);
+  const r=await fetch(url,{method:'POST',body,headers:{'Content-Type':'application/octet-stream',...headers}});
+  return {ok:r.ok,json:await r.json().catch(()=>({error:'Respuesta no válida del servidor'}))};
+}
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
+
+$('#run').onclick=async()=>{
+  $('#run').disabled=true;state.patients={};$('#log').textContent='';
+  const sep=$('#sep').value||'400';
+  const tests=state.files.filter(isTest).filter(f=>!/countermovement|cmj|single/i.test(f.name));
+  const isQS=f=>/quiet/i.test(f.name);
+  const stage1=tests.filter(isQS),stage2=tests.filter(f=>!isQS(f));
+  const prog=$('#prog');prog.classList.remove('hide');prog.max=tests.length;prog.value=0;
+  const results=[],errors=[],bwMap={};
+  // peso registrado como respaldo (kg -> N)
+  for(const [id,a] of Object.entries(state.athletes)) if(a.weight) bwMap[id]=a.weight*9.81;
+  const doOne=async f=>{
+    const {ok,json}=await post('/api/analyze',f.buf,{'X-Filename':encodeURIComponent(f.name),'X-BW-Map':encodeURIComponent(JSON.stringify(bwMap)),'X-Plate-Sep':sep});
+    prog.value++;
+    if(!ok||json.error){errors.push(`${f.name}: ${json.error||'error'}`);return}
+    json.file=f.name;results.push(json);
+  };
+  await pool(stage1,4,doOne);
+  for(const r of results) if(r.test==='QS_EO'&&r.athlete_id) bwMap[r.athlete_id]=r.bw_n; // el peso medido en QS manda
+  await pool(stage2,4,doOne);
+  // agrupa por atleta
+  const groups={};
+  for(const r of results){const k=r.athlete_id||r.label;(groups[k]=groups[k]||{id:k,labels:{},results:[]}).results.push(r);groups[k].labels[r.label]=(groups[k].labels[r.label]||0)+1}
+  // Tinetti
+  state.tinetti=null;
+  const dx=state.files.find(f=>/\.docx$/i.test(f.name));
+  if(dx){const {ok,json}=await post('/api/tinetti',dx.buf,{});if(ok)state.tinetti=json;else errors.push('Word: '+json.error)}
+  for(const g of Object.values(groups)){
+    const top=Object.entries(g.labels).sort((a,b)=>b[1]-a[1])[0][0];
+    g.name=state.athletes[g.id]?.name?title(state.athletes[g.id].name):title(top);
+    const sc=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({results:g.results})});
+    g.score=await sc.json();
+    g.tin=matchTinetti(g.name);
+  }
+  state.patients=groups;prog.classList.add('hide');
+  $('#log').innerHTML=errors.length?`<span style="color:var(--bad)">${errors.length} archivo(s) con error:</span><br>`+errors.map(esc).join('<br>'):'';
+  renderCohort();$('#run').disabled=false;
+};
+
+function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+const near=(x,y)=>x===y||(Math.min(x.length,y.length)>=4&&lev(x,y)<=1);
+function matchTinetti(name){ // por nombre/apellido, tolerando pequeñas diferencias de ortografía (Estela/Estella)
+  if(!state.tinetti)return null;
+  const a=norm(name);let best=null,bs=0;
+  state.tinetti.patients.forEach((p,i)=>{const b=norm(p.name);
+    const first=near(a[0],b[0]);
+    const shared=a.slice(1).filter(t=>b.slice(1).some(u=>near(t,u))).length;
+    const s=(first?2:0)+shared;
+    if(first&&s>bs){bs=s;best=i}});
+  return best;
+}
+const tinOf=g=>g.tin==null||g.tin<0?null:state.tinetti.patients[g.tin];
+
+// ---------- vista cohorte
+function renderCohort(){
+  const gs=Object.values(state.patients).sort((a,b)=>(b.score.score??-1)-(a.score.score??-1));
+  const D=['bipodal_ojos_abiertos','bipodal_ojos_cerrados','sentarse_pararse'];
+  const names={bipodal_ojos_abiertos:'Bip. OA',bipodal_ojos_cerrados:'Bip. OC',sentarse_pararse:'Sentar–parar'};
+  let h='<tr><th>Paciente</th><th>Score</th><th>Nivel</th>'+D.map(d=>`<th>${names[d]}</th>`).join('')+'<th>Cobertura</th><th>Tinetti comparable</th><th>Alertas</th></tr>';
+  for(const g of gs){
+    const s=g.score,t=tinOf(g);
+    h+=`<tr class="pt" data-id="${esc(g.id)}"><td><b>${esc(g.name)}</b></td><td class="score" style="color:${color(s.score)}">${fmt(s.score)}</td>`+
+      `<td>${s.band?`<span class="badge" style="background:${s.band.color}">${s.band.label}</span>`:'–'}</td>`+
+      D.map(d=>`<td>${s.domains?.[d]?fmt(s.domains[d].score,0):'–'}</td>`).join('')+
+      `<td>${s.coverage_pct??0}%</td><td>${t?`${t.comparable_total}/${t.comparable_max}${t.comparable_complete?'':` <span title="Faltan ítems sin resaltar en el Word" style="color:var(--mid);cursor:help">✱</span>`}`:'–'}</td><td>${(s.flags||[]).length||''}</td></tr>`;
+  }
+  $('#tbl').innerHTML=h;$('#cohort').classList.remove('hide');
+  document.querySelectorAll('tr.pt').forEach(tr=>tr.onclick=()=>showDetail(tr.dataset.id));
+  renderCorr(gs);renderRadarAll(gs);renderExtra(gs);
+}
+function renderCorr(gs){ // correlación de Spearman en texto (sin gráfico)
+  const pts=gs.map(g=>{const t=tinOf(g);return t&&t.comparable_complete&&g.score.score!=null?{x:t.comparable_total/t.comparable_max*100,y:g.score.score}:null}).filter(Boolean);
+  if(pts.length<3){$('#corr').classList.add('hide');return}
+  const rk=a=>{const o=a.map((v,i)=>[v,i]).sort((p,q)=>p[0]-q[0]),r=[];let i=0;while(i<o.length){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;for(let k=i;k<=j;k++)r[o[k][1]]=(i+j)/2;i=j+1}return r};
+  const a=rk(pts.map(p=>p.x)),b=rk(pts.map(p=>p.y)),n=a.length,ma=a.reduce((x,y)=>x+y)/n,mb=b.reduce((x,y)=>x+y)/n;
+  const num=a.reduce((s,v,i)=>s+(v-ma)*(b[i]-mb),0),den=Math.sqrt(a.reduce((s,v)=>s+(v-ma)**2,0)*b.reduce((s,v)=>s+(v-mb)**2,0));
+  const rho=den?num/den:NaN;
+  $('#corrTxt').innerHTML=`<p style="color:var(--ink)"><b>Correlación de Spearman entre el score y el Tinetti comparable: ${isNaN(rho)?'–':rho.toFixed(2)}</b> (n = ${n}).</p><p>Un valor cercano a 0 significa que casi no hay relación entre ambos ordenamientos de pacientes; cercano a 1, que coinciden. Con pocos pacientes y un Tinetti con efecto techo (la mayoría con 11–12 de 12), esta cifra es orientativa y no valida ni invalida el score. Una baja concordancia es esperable: el Tinetti es una escala observacional ordinal, y la plataforma mide la oscilación del centro de presión y la dinámica del movimiento, que el Tinetti no cuantifica.</p>`;
+  $('#corr').classList.remove('hide');
+}
+
+// ---------- giro y empuje (apartado aparte)
+const PUSH={0:'0 · empieza a caerse',1:'1 · se tambalea',2:'2 · estable'};
+const pushOf=g=>g.pushSet?g.push:(tinOf(g)?.items?.empujar??null);
+const turnTin=g=>{const t=tinOf(g);if(!t)return null;const v=['vuelta_pasos','vuelta_estab'].map(k=>t.items[k]).filter(x=>x!=null);return {sum:v.reduce((a,b)=>a+b,0),n:v.length}};
+function renderExtra(gs){
+  let h='<tr><th>Paciente</th><th>Giro: duración</th><th>Pasos</th><th>Score giro</th><th>Nivel</th><th>Tinetti vuelta</th><th>Empuje (sin plataforma)</th></tr>';
+  for(const g of gs){
+    const T=g.score.giro,tv=turnTin(g),pv=pushOf(g);
+    h+=`<tr><td><b>${esc(g.name)}</b></td>`+(T?`<td>${fmt(T.turn_s)} s</td><td>${T.steps}</td><td class="score" style="color:${color(T.score)}">${fmt(T.score,0)}</td><td>${T.band?`<span class="badge" style="background:${T.band.color}">${T.band.label}</span>`:'–'}</td>`:'<td colspan="4" class="note">sin archivo de giro</td>')+
+      `<td>${tv?`${tv.sum}/${tv.n}${tv.n<2?' <span title="Falta un ítem sin resaltar en el Word" style="color:var(--mid);cursor:help">✱</span>':''}`:'–'}</td>`+
+      `<td><select data-push="${esc(g.id)}"><option value="">— sin registrar —</option>${[0,1,2].map(v=>`<option value="${v}" ${pv===v?'selected':''}>${PUSH[v]}</option>`).join('')}</select></td></tr>`;
+  }
+  $('#xtbl').innerHTML=h;$('#extra').classList.remove('hide');
+  document.querySelectorAll('select[data-push]').forEach(sel=>sel.onchange=e=>{const g=state.patients[sel.dataset.push];g.pushSet=true;g.push=e.target.value===''?null:+e.target.value});
+}
+
+// ---------- radar de sentarse–pararse (SVG, sin librerías)
+const PAL=['#2f6fed','#e07b39','#2e9e5b','#a24bd1','#d1453b','#0f9fb5','#b8860b','#e0529c','#6b7a90','#8a5a2b','#5aa02c'];
+function radarSVG(axes,series,aria,showVals){
+  const W=600,H=440,cx=W/2,cy=H/2+4,R=150,n=axes.length;
+  const ang=i=>-Math.PI/2+i*2*Math.PI/n,pt=(i,v)=>[cx+R*v/100*Math.cos(ang(i)),cy+R*v/100*Math.sin(ang(i))];
+  const poly=vals=>vals.map((v,i)=>pt(i,Math.max(0,Math.min(100,v))).map(x=>x.toFixed(1)).join(',')).join(' ');
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+  for(const r of [25,50,75,100])g+=`<polygon points="${poly(axes.map(()=>r))}" fill="none" stroke="var(--line)"/>`;
+  axes.forEach((a,i)=>{
+    const [x,y]=pt(i,100),[lx,ly]=pt(i,117),anc=Math.abs(lx-cx)<10?'middle':(lx>cx?'start':'end');
+    g+=`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/>`+
+       `<text x="${lx.toFixed(1)}" y="${(ly+(i===0?-2:i===2?12:4)).toFixed(1)}" text-anchor="${anc}" fill="var(--ink)" font-size="13" font-weight="600">${esc(a.label)}`+
+       (showVals&&a.value!=null?`<tspan x="${lx.toFixed(1)}" dy="15" font-size="11" font-weight="400" fill="var(--mut)">${esc(a.value)}</tspan>`:'')+`</text>`;
+  });
+  g+=`<g fill="var(--mut)" font-size="9">`+[25,50,75,100].map(r=>`<text x="${cx+4}" y="${(cy-R*r/100+3).toFixed(1)}">${r}</text>`).join('')+`</g>`;
+  for(const se of series){
+    g+=`<polygon points="${poly(se.vals)}" fill="${se.color}" fill-opacity="${se.fill}" stroke="${se.color}" stroke-width="${se.w||2}" ${se.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"><title>${esc(se.name)}</title></polygon>`;
+    if(se.dots)se.vals.forEach((v,i)=>{const [x,y]=pt(i,Math.max(0,Math.min(100,v)));g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${se.color}"><title>${esc(axes[i].label)}: ${fmt(v,0)}</title></circle>`});
+  }
+  return g+'</svg>';
+}
+const LV=v=>v>=80?['bueno','var(--good)']:v>=60?['intermedio','var(--mid)']:['reducido','var(--bad)'];
+const AXINFO={
+  rapidez:['Rapidez','qué tan ágilmente completa una repetición (sentado → de pie → sentado). Entra al score.',a=>`tarda ${fmt(a.value)} s por repetición (100 puntos con ${a.good} s o menos; 0 con ${a.poor} s o más)`],
+  regularidad:['Regularidad','qué tan parecidas son las repeticiones entre sí; una variación alta puede reflejar fatiga o inseguridad. Entra al score.',a=>`el tiempo cambia ${fmt(a.value)} % de una repetición a otra (100 puntos con ${a.good} % o menos; 0 con ${a.poor} % o más)`],
+  simetria:['Simetría de carga','cómo reparte el peso entre las dos piernas mientras está de pie; una pierna que carga mucho más sugiere compensación. Es descriptivo: no entra al score.',a=>`las piernas se cargan de forma desigual en ${fmt(a.value)} % (100 puntos con ${a.good} % o menos; 0 con ${a.poor} % o más)`],
+  estabilidad:['Estabilidad de pie','cuánto fluctúa la carga sobre las plataformas mientras se mantiene de pie después de levantarse; más fluctuación sugiere menor control al incorporarse. Es descriptivo: no entra al score.',a=>`la carga fluctúa ${fmt(a.value)} % del peso corporal (100 puntos con ${a.good} % o menos; 0 con ${a.poor} % o más)`]
+};
+const radarOK=gs=>gs.filter(g=>g.score?.radar?.axes?.length===4&&g.score.radar.axes.every(a=>a.score!=null));
+function groupMean(gs){const ok=radarOK(gs);return ok.length?[0,1,2,3].map(i=>ok.reduce((s,g)=>s+g.score.radar.axes[i].score,0)/ok.length):null}
+
+function radarDetailHTML(g){
+  const R=g.score?.radar;
+  if(!R||!radarOK([g]).length)return '<h3>Sentarse–pararse: radar</h3><p class="note">No se detectaron suficientes repeticiones de sentarse–pararse para dibujar el radar de este paciente.</p>';
+  const gs=Object.values(state.patients),mean=groupMean(gs),ax=R.axes,vals=ax.map(a=>a.score);
+  const axes=ax.map(a=>({label:AXINFO[a.key][0],value:`${fmt(vals[ax.indexOf(a)],0)} / 100`}));
+  const series=[{name:'Promedio del grupo',vals:mean,color:'#8a94a6',fill:0.05,dash:true,w:1.6},{name:g.name,vals,color:'#2f6fed',fill:0.22,dots:true,w:2.4}];
+  const avg=vals.reduce((a,b)=>a+b,0)/4,lv=LV(avg),hi=ax.reduce((m,a)=>a.score>m.score?a:m),lo=ax.reduce((m,a)=>a.score<m.score?a:m);
+  const dom=g.score.domains?.sentarse_pararse?.score;
+  let h=`<h3>Sentarse–pararse: radar de ${esc(g.name)}</h3><div class="chartbox radarbox">${radarSVG(axes,series,'Radar de sentarse–pararse de '+g.name,true)}`+
+    `<p class="cap"><span class="lg" style="background:#2f6fed;margin-left:0"></span>${esc(g.name)}<span class="lg" style="background:#8a94a6"></span>promedio del grupo (línea punteada)</p></div>`;
+  h+=`<div class="explain"><h4>Cómo leer este gráfico</h4><p>Cada vértice es una característica de la prueba de sentarse–pararse. El centro vale 0 y el borde exterior 100: <b>mientras más lejos del centro, mejor el desempeño</b>. Un polígono grande y parejo indica buen desempeño en las cuatro características; una “hendidura” señala en cuál se queda atrás. La línea punteada es el promedio del grupo, para ubicar al paciente frente a los demás.</p>`+
+    `<h4>Qué significa el resultado de ${esc(g.name)}</h4>`+
+    `<p>En promedio de las cuatro características, su desempeño es <b style="color:${lv[1]}">${lv[0]}</b> (${fmt(avg,0)}/100). Su punto más fuerte es <b>${AXINFO[hi.key][0].toLowerCase()}</b> (${fmt(hi.score,0)}/100) y el más débil, <b>${AXINFO[lo.key][0].toLowerCase()}</b> (${fmt(lo.score,0)}/100).`+
+    (dom!=null?` En el score principal, el dominio de sentarse–pararse vale ${fmt(dom,0)}/100 (pesa 35 % del total) y se calcula solo con rapidez y regularidad.`:'')+`</p><ul>`+
+    ax.map((a,i)=>{const l=LV(a.score),d=a.score-mean[i];return `<li><b>${AXINFO[a.key][0]}: ${fmt(a.score,0)}/100 (<span style="color:${l[1]}">${l[0]}</span>).</b> Mide ${AXINFO[a.key][1]} En este paciente ${AXINFO[a.key][2](a)}; está ${Math.abs(d)<3?'en el promedio del grupo':(d>0?'por encima':'por debajo')+' del promedio del grupo ('+fmt(mean[i],0)+')'}.</li>`}).join('')+`</ul>`+
+    `<p class="note">Se detectaron ${R.reps} repeticiones${R.reps<3?'; con tan pocas, interpretar con cautela':''}. Los umbrales de 0 y 100 son provisionales y se pueden editar en <code>balance/reference.json</code>.</p></div>`;
+  return h;
+}
+
+// ---------- radar comparativo de todos los pacientes
+state.radarOff=new Set();
+function renderRadarAll(gs){
+  const ok=radarOK(gs);
+  if(ok.length<2){$('#radarAll').classList.add('hide');return}
+  const names=ok.map(g=>g.name),axes=AXINFO&&['rapidez','regularidad','simetria','estabilidad'].map(k=>({label:AXINFO[k][0]}));
+  const draw=()=>{
+    const series=ok.map((g,i)=>({name:g.name,vals:g.score.radar.axes.map(a=>a.score),color:PAL[i%PAL.length],fill:.05,w:2})).filter((_,i)=>!state.radarOff.has(i));
+    $('#radarAllChart').innerHTML=`<div class="chartbox">${radarSVG(axes,series,'Radar comparativo de sentarse–pararse entre pacientes',false)}</div>`;
+    $('#radarAllLegend').innerHTML=ok.map((g,i)=>`<span class="chip lgd ${state.radarOff.has(i)?'off':''}" data-i="${i}" title="Clic para mostrar u ocultar"><i style="background:${PAL[i%PAL.length]}"></i>${esc(g.name)}</span>`).join('');
+    document.querySelectorAll('#radarAllLegend .lgd').forEach(c=>c.onclick=()=>{const i=+c.dataset.i;state.radarOff.has(i)?state.radarOff.delete(i):state.radarOff.add(i);draw()});
+  };
+  draw();
+  const mean=groupMean(gs),keys=['rapidez','regularidad','simetria','estabilidad'];
+  const lines=keys.map((k,j)=>{
+    const vals=ok.map(g=>({n:g.name,v:g.score.radar.axes[j].score})),best=vals.reduce((m,x)=>x.v>m.v?x:m),worst=vals.reduce((m,x)=>x.v<m.v?x:m),l=LV(mean[j]);
+    return `<li><b>${AXINFO[k][0]}:</b> promedio del grupo <b style="color:${l[1]}">${fmt(mean[j],0)}/100 (${l[0]})</b>; mayor puntaje, ${esc(best.n)} (${fmt(best.v,0)}); menor, ${esc(worst.n)} (${fmt(worst.v,0)}).</li>`}).join('');
+  const weakest=keys.map((k,j)=>[k,mean[j]]).reduce((m,x)=>x[1]<m[1]?x:m),strongest=keys.map((k,j)=>[k,mean[j]]).reduce((m,x)=>x[1]>m[1]?x:m);
+  const noRadar=gs.length-ok.length;
+  $('#radarAllTxt').innerHTML=`<h4>Cómo leer este gráfico</h4><p>Cada polígono de color es un paciente y los cuatro vértices son las mismas características de sentarse–pararse del radar individual (rapidez, regularidad, simetría de carga y estabilidad de pie). El centro vale 0 y el borde 100: <b>mientras más lejos del centro, mejor</b>. Haz clic en un nombre de la leyenda para ocultar o mostrar a ese paciente y comparar de a pocos.</p>`+
+    `<h4>Qué significa el resultado</h4><p>Dos polígonos parecidos indican perfiles de movimiento parecidos; un polígono que se “hunde” en un vértice señala la característica en que ese paciente se separa del grupo. No es un ranking: el score total se ve en la tabla de arriba. En este grupo, la característica más sólida es <b>${AXINFO[strongest[0]][0].toLowerCase()}</b> (promedio ${fmt(strongest[1],0)}/100) y la más débil, <b>${AXINFO[weakest[0]][0].toLowerCase()}</b> (promedio ${fmt(weakest[1],0)}/100).</p><ul>${lines}</ul>`+
+    `<p class="note">Rapidez y regularidad entran al score principal; simetría de carga y estabilidad de pie son descriptivas. ${noRadar?`${noRadar} paciente(s) no tienen suficientes repeticiones y no aparecen. `:''}Con pocos pacientes, los promedios son orientativos.</p>`;
+  $('#radarAll').classList.remove('hide');
+}
+
+// ---------- detalle
+function showDetail(id){
+  const g=state.patients[id],s=g.score,t=tinOf(g);
+  let h=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(g.name)}</h2><button class="ghost" onclick="document.querySelector('#detail').classList.add('hide')">Cerrar</button></div>`;
+  h+=`<div class="grid2" style="margin-top:10px"><div><div class="big" style="color:${color(s.score)}">${fmt(s.score)}<span style="font-size:20px;color:var(--mut)"> /100</span></div>`+
+     `<p>${s.band?`<span class="badge" style="background:${s.band.color}">${s.band.label}</span>`:''} <span class="note">cobertura ${s.coverage_pct}%${s.missing_domains?.length?' · falta: '+s.missing_domains.join(', '):''}</span></p>`;
+  for(const f of s.flags||[])h+=`<div class="flag">${esc(f)}</div>`;
+  h+=`</div><div>`;
+  for(const [k,d] of Object.entries(s.domains||{}))h+=`<div class="dom"><span>${d.label}</span><div class="bar"><i style="width:${d.score}%;background:${color(d.score)}"></i></div><b>${fmt(d.score,0)}</b></div>`;
+  h+='</div></div>';
+  // tinetti
+  h+=`<h3>Tinetti (equilibrio)</h3><div class="row"><label class="note">Asignar a: <select id="tinSel"><option value="-1">— ninguno —</option>`+
+     (state.tinetti?state.tinetti.patients.map((p,i)=>`<option value="${i}" ${g.tin===i?'selected':''}>${esc(p.name)}</option>`).join(''):'')+`</select></label></div>`;
+  if(t){const lab=Object.fromEntries(state.tinetti.items.map(i=>[i.key,i]));
+    h+=`<p>Comparable con plataforma: <b>${t.comparable_total}/${t.comparable_max}</b> · Total Tinetti: <b>${t.total}</b> de ${t.max_available} puntos registrados (máx. 16)${t.complete?'':' — <span style="color:var(--mid)">sin resaltar: '+t.missing.map(k=>lab[k].label).join(', ')+'</span>'}</p>`+
+      `<div class="chips">${state.tinetti.items.map(i=>`<span class="chip">${i.label}: <b>${t.items[i.key]??'–'}</b>/${i.max}</span>`).join('')}</div>`;}
+  // detalle por dominio
+  h+='<h3>Detalle de métricas</h3><div class="scroll"><table><tr><th>Dominio / prueba</th><th>Métrica</th><th>Valor</th><th>Subscore</th></tr>';
+  for(const d of Object.values(s.domains||{})){
+    for(const it of d.items)h+=`<tr><td>${d.label}</td><td>${it.label}</td><td>${fmt(it.value)} ${it.unit}</td><td style="color:${color(it.score)}">${fmt(it.score,0)}</td></tr>`;
+  }
+  h+='</table></div>';
+  h+=radarDetailHTML(g);
+  const est=g.results.filter(r=>r.bw_source&&r.bw_source.startsWith('estimado'));
+  if(est.length)h+=`<p class="note">⚠ Peso corporal estimado en ${est.length} prueba(s) por falta de Quiet Stand o peso registrado.</p>`;
+  $('#detail').innerHTML=h;$('#detail').classList.remove('hide');$('#detail').scrollIntoView({behavior:'smooth'});
+  $('#tinSel').onchange=e=>{g.tin=+e.target.value;renderCohort();showDetail(id)};
+}
+
+// ---------- exportar
+$('#csv').onclick=()=>{
+  const D=['bipodal_ojos_abiertos','bipodal_ojos_cerrados','sentarse_pararse'];
+  const rows=[['paciente','score','nivel',...D,'cobertura_pct','tinetti_comparable_de_12','tinetti_total','tinetti_max_registrado','giro_s','giro_pasos','giro_score','tinetti_vuelta','empuje_0a2','radar_rapidez','radar_regularidad','radar_simetria','radar_estabilidad','alertas']];
+  for(const g of Object.values(state.patients)){const s=g.score,t=tinOf(g);
+    rows.push([g.name,s.score,s.band?.label,...D.map(d=>s.domains?.[d]?.score),s.coverage_pct,t?.comparable_total,t?.total,t?.max_available,s.giro?.turn_s,s.giro?.steps,s.giro?.score,turnTin(g)?.sum,pushOf(g),...[0,1,2,3].map(i=>s.radar?.axes?.[i]?.score),(s.flags||[]).join(' | ')])}
+  const csv=rows.map(r=>r.map(v=>`"${(v??'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='score_equilibrio.csv';a.click();
+};
+
+// ---------- metodología
+fetch('/api/reference').then(r=>r.json()).then(j=>{
+  const R=j.reference;
+  $('#method').innerHTML=`<p>Cada métrica se convierte a 0–100 por interpolación lineal entre un valor «bueno» (100) y uno «malo» (0). Los dominios se promedian con pesos y se renormalizan si falta alguna prueba. Niveles: ≥80 bueno · 60–79 intermedio · &lt;60 reducido. El apoyo en un pie no se evalúa (no forma parte del Tinetti); el giro de 360° tiene su propio análisis y el empuje se registra a mano. El radar de sentarse–pararse agrega la simetría de carga y la estabilidad de pie, que son descriptivas y no puntúan.</p>`+
+   `<div class="scroll"><table><tr><th>Dominio</th><th>Peso</th></tr>${Object.values(R.domains).map(d=>`<tr><td>${d.label}</td><td>${d.weight}%</td></tr>`).join('')}</table></div>`+
+   `<div class="scroll"><table><tr><th>Métrica</th><th>100 pts</th><th>0 pts</th></tr>${Object.values(R.metrics).map(m=>`<tr><td>${m.label}</td><td>${m.good} ${m.unit}</td><td>${m.poor} ${m.unit}</td></tr>`).join('')}</table></div>`+
+   `<p><b>Importante:</b> las anclas son provisionales (rangos típicos en adultos mayores y rango de la cohorte piloto). No son normas validadas; se editan en <code>balance/reference.json</code>.</p>`;
+});
+render();
+</script>
+</body>
+</html>
